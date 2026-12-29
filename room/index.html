@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<title>חדר עם מיטת קומתיים</title>
+<meta name="claude:search" content="Interactive 3D model of a small children's room with a pine IKEA MYDAL bunk bed, in Hebrew. Orbit the room, switch between angled, top, doorway and child's-eye views, and drag sliders to enter the real measurements and see the free space update. Cobalt page with a pink room. A room planner or floor plan preview.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#1f3fbf;color:#fff;color-scheme:dark;font:16px/1.5 Rubik,Arial,sans-serif;overflow-x:clip}
+main{display:grid;min-height:100vh;grid-template-columns:minmax(0,1fr)}
+#stage{position:relative;height:62vh;min-height:380px;overflow:hidden}
+#stage canvas{display:block;outline:0;cursor:grab}
+#msg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#labels b{position:absolute;left:0;top:0;padding:1px 8px;border-radius:6px;background:#fff;color:#14205c;font-size:14px;font-weight:700;white-space:nowrap}
+#labels b.k{background:#ffd23f}#labels b.n{background:#14205c;color:#fff;font-weight:500;font-size:13px}#labels b.bad{background:#c4122f;color:#fff}
+aside{padding:22px max(16px,4vw) 32px;background:#14205c;display:grid;gap:20px;align-content:start}
+h1{font-size:32px;line-height:1.05;margin:0}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.nums strong{display:block;font-size:38px;line-height:1.1;color:#ffd23f}
+.nums .tight strong{color:#ff9c8f}
+p{margin:0}
+#door{font-weight:500}
+fieldset{border:0;padding:0;margin:0}legend{padding:0;margin-bottom:6px;font-weight:500}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{flex:1 1 auto;position:relative}
+.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:44px;padding:4px 12px;border-radius:9px;background:#2b3a85}
+.seg input:checked+span{background:#fff;color:#14205c;font-weight:700}
+.seg input:focus-visible+span,button:focus-visible,input[type=range]:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.r{display:grid;grid-template-columns:1fr auto;align-items:center}
+.r input{grid-column:1/-1;width:100%;height:44px;accent-color:#ffd23f;margin:0}
+.r output{font-weight:700}
+button{font:inherit;font-weight:500;min-height:44px;border:0;border-radius:9px;background:#2b3a85;color:#fff;padding:4px 16px;cursor:pointer;justify-self:start}
+small{font-size:14px;line-height:1.5;color:#cdd5ff}
+@media(min-width:680px) and (max-width:979px){aside{grid-template-columns:1fr 1fr}h1,small{grid-column:1/-1}}
+@media(min-width:980px){main{grid-template-columns:370px minmax(0,1fr);height:100vh}aside{padding:26px 24px;overflow:auto;order:-1}#stage{height:100vh}}
+</style></head><body>
+<main>
+<section id="stage" aria-label="הדמיית תלת ממד של החדר"><div id="msg">טוען את החדר…</div><div id="labels"></div></section>
+<aside>
+<h1>MYDAL בחדר הילדות</h1>
+<div class="nums"><div id="a1"><strong id="n1">83</strong>ס״מ עד קיר הדלת</div><div id="a2"><strong id="n2">140</strong>ס״מ לרוחב החדר</div></div>
+<p id="door" aria-live="polite"></p>
+<fieldset><legend>מבט</legend><div class="seg" id="view"></div></fieldset>
+<fieldset><legend>מידות אמיתיות</legend>
+<div class="r"><label for="L">אורך</label><output id="oL" for="L"></output><input type="range" id="L" min="200" max="340" step="1"></div>
+<div class="r"><label for="W">רוחב</label><output id="oW" for="W"></output><input type="range" id="W" min="180" max="300" step="1"></div>
+<button id="reset" type="button">חזרה למידות השרטוט</button></fieldset>
+<fieldset><legend>המיטה, כשנכנסים</legend><div class="seg" id="side"></div></fieldset>
+<fieldset><legend>הדלת</legend><div class="seg" id="dr"></div></fieldset>
+<fieldset><legend>החלון</legend><div class="seg" id="win"></div></fieldset>
+<fieldset><legend>להציג</legend><div class="seg"><label><input type="checkbox" id="dims"><span>מידות</span></label><label><input type="checkbox" id="kids"><span>ילדות</span></label></div></fieldset>
+<small>הנחות שלי: מיקום הדלת והחלון, דלת 80 ס״מ שנפתחת פנימה, תקרה 2.60 מ׳, גובה ילדות ממוצע לגיל. מידות החדר מהשרטוט מ־2021. המיטה מצוירת לפי מידות החוץ, הפרטים להמחשה.</small>
+</aside>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),stage=$('stage'),BL=2.06,BW=.97,BH=1.57,H=2.6,DW=.8,T=.09;
+const opts={view:[['iso','זווית'],['top','מלמעלה'],['door','מהדלת'],['kid','מהרצפה']],side:[['1','מימין'],['-1','משמאל']],dr:[['far','מול המעבר'],['near','מול המיטה']],win:[['long','קיר ארוך ממול'],['end','קיר קצר']]};
+const S={L:289,W:237,view:'iso',side:'1',dr:'far',win:'long',dims:true,kids:true};
+function start(saved){
+Object.assign(S,saved||{});
+for(const k in opts)$(k).innerHTML=opts[k].map(([v,t])=>`<label><input type="radio" id="${k}-${v}" name="${k}" value="${v}"><span>${t}</span></label>`).join('');
+let ready3d=false,R,scene,cam,ctl,room,walls=[],tags=[],pending=0;
+const calc=()=>{const L=S.L/100,W=S.W/100,hz=S.dr==='far'?W-.1:.1;
+ return{L,W,hz,gx:S.L-206,gz:S.W-97,dg:Math.round(100*(Math.hypot(Math.max(0,L-BL),Math.max(0,hz-BW))-DW))}};
+function panel(){const c=calc();
+ for(const k in opts)$(k+'-'+S[k]).checked=true;
+ for(const k of['L','W']){$(k).value=S[k];$('o'+k).textContent=(S[k]/100).toFixed(2)+' מ׳'}
+ $('dims').checked=S.dims;$('kids').checked=S.kids;
+ $('n1').textContent=Math.max(0,c.gx);$('n2').textContent=Math.max(0,c.gz);
+ $('a1').className=c.gx<60?'tight':'';$('a2').className=c.gz<60?'tight':'';
+ $('door').textContent=c.gx<0||c.gz<0?'המיטה לא נכנסת במידות האלה.':c.dg<0?`הדלת נתקעת במיטה (חסרים ${-c.dg} ס״מ).`:c.dg<10?`הדלת עוברת את המיטה ב־${c.dg} ס״מ בלבד. למדוד פעמיים.`:'המיטה נכנסת, הדלת נפתחת חופשי.';
+}
+function save(){window.claude?.hot?.snapshot?.(()=>({...S}))}
+function change(k,v){S[k]=v;panel();save();if(ready3d){if(k!=='view')build();if(k==='view'||k==='side')look();draw()}}
+for(const k in opts)$(k).addEventListener('change',e=>change(k,e.target.value));
+$('view').addEventListener('click',e=>{if(e.target.value===S.view&&ready3d){look();draw()}});
+for(const k of['L','W'])$(k).addEventListener('input',e=>change(k,+e.target.value));
+for(const k of['dims','kids'])$(k).addEventListener('change',e=>change(k,e.target.checked));
+$('reset').addEventListener('click',()=>{S.W=237;change('L',289)});
+panel();save();
+
+try{R=new THREE.WebGLRenderer({antialias:true})}catch(e){$('msg').textContent='הדפדפן הזה לא מציג תלת ממד. המידות בלוח עדיין מתעדכנות.';return}
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.prepend(R.domElement);$('msg').remove();
+scene=new THREE.Scene();scene.background=new THREE.Color('#1f3fbf')/* renders unconverted */;
+cam=new THREE.PerspectiveCamera(36,1,.2,140);
+ctl=new THREE.OrbitControls(cam,R.domElement);ctl.enablePan=false;ctl.minDistance=.4;ctl.maxDistance=100;ctl.maxPolarAngle=Math.PI/2-.01;ctl.addEventListener('change',draw);
+scene.add(new THREE.HemisphereLight('#ffffff','#e8b9a0',.72));
+const sun=new THREE.DirectionalLight('#fff3dc',.62);sun.position.set(3.2,6,3.4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=5;sun.shadow.bias=-.0006;sun.shadow.normalBias=.015;
+Object.assign(sun.shadow.camera,{left:-3.5,right:3.5,top:3.5,bottom:-3.5,far:16});scene.add(sun);
+
+function wood(base,line,planks){const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,512,512);let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
+ if(planks)for(let i=0;i<8;i++){g.fillStyle=`rgba(90,40,10,${r()*.13})`;g.fillRect(0,i*64,512,64);g.fillStyle='rgba(70,30,10,.35)';g.fillRect(0,i*64,512,2);g.fillRect(r()*512,i*64,2,64)}
+ g.strokeStyle=line;for(let i=0;i<70;i++){const y=r()*512,a=r()*6;g.globalAlpha=.1+r()*.22;g.lineWidth=.6+r()*1.6;g.beginPath();g.moveTo(0,y);g.bezierCurveTo(170,y+a,340,y-a,512,y);g.stroke()}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t}
+const M=(color,o)=>new THREE.MeshStandardMaterial({color:new THREE.Color(color).convertSRGBToLinear(),roughness:.85,...o});
+const ft=wood('#c98d5b','#7a431c',1);ft.repeat.set(.8,.8);
+const m={pine:M('#fff',{map:wood('#ecc388','#b57a36')}),floor:M('#fff',{map:ft}),wall:M('#f7c6c5'),stub:M('#ffffff'),white:M('#fff'),matt:M('#fbf7ee'),b1:M('#e8503a'),b2:M('#ffd23f'),pil:M('#ffffff'),rug:M('#2f58d8'),rug2:M('#ffffff'),
+ glass:M('#a9dcff',{emissive:'#8fd0ff',emissiveIntensity:.45}),door:M('#fffaf0'),knob:M('#333a5c',{metalness:.5,roughness:.4}),skin:M('#d99a72'),hair:M('#5a3320'),d1:M('#12a08a'),d2:M('#ff7a3c'),dark:M('#14205c'),
+ dim:new THREE.MeshBasicMaterial({color:'#ffffff'}),arc:new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.42,side:2,depthWrite:false}),bad:new THREE.MeshBasicMaterial({color:'#e4152f',transparent:true,opacity:.65,side:2,depthWrite:false}),mark:new THREE.MeshBasicMaterial({color:'#ffd23f'})};
+function add(p,g,mat,x,y,z,sh=true){const o=new THREE.Mesh(g,mat);o.position.set(x,y,z);o.castShadow=sh;o.receiveShadow=sh;p.add(o);return o}
+// box given by its minimum corner
+const box=(p,mat,x,y,z,w,h,d,sh)=>add(p,new THREE.BoxGeometry(w,h,d),mat,x+w/2,y+h/2,z+d/2,sh);
+// soft slab lying flat, minimum corner
+function soft(p,mat,x,y,z,w,h,d,r=.04){const b=Math.min(h/2,.03),s=new THREE.Shape(),X=w-2*b,Y=d-2*b;
+ s.moveTo(r,0);s.lineTo(X-r,0);s.quadraticCurveTo(X,0,X,r);s.lineTo(X,Y-r);s.quadraticCurveTo(X,Y,X-r,Y);s.lineTo(r,Y);s.quadraticCurveTo(0,Y,0,Y-r);s.lineTo(0,r);s.quadraticCurveTo(0,0,r,0);
+ const g=new THREE.ExtrudeGeometry(s,{depth:Math.max(.001,h-2*b),bevelSize:b,bevelThickness:b,bevelSegments:4});g.rotateX(Math.PI/2);return add(p,g,mat,x+b,y+h-b,z+b)}
+
+function bed(p){const P=.06,w=m.pine;
+ for(const x of[0,BL-P])for(const z of[0,BW-P])box(p,w,x,0,z,P,BH,P);
+ for(const [y,h] of[[.24,.12],[1.02,.12]])for(const z of[.01,BW-.04])box(p,w,P,y,z,BL-2*P,h,.03);
+ for(const x of[.01,BL-.04]){for(const y of[.24,.5,.68,1.02,1.26,1.46])box(p,w,x,y,P,.03,y===.24||y===1.02?.12:.09,BW-2*P)}
+ for(const y of[1.28,1.46]){box(p,w,P,y,.015,BL-2*P,.08,.025);box(p,w,P,y,BW-.04,BL-.56,.08,.025)}
+ box(p,w,BL-.5,1.02,BW-.045,.05,.55,.04);
+ for(let i=0;i<13;i++)for(const y of[.3,1.08])box(p,w,.1+i*.148,y,.04,.08,.02,BW-.08);
+ for(const [y,b] of[[.32,m.b1],[1.1,m.b2]]){soft(p,m.matt,.03+P/2,y,.045,BL-.12,.13,BW-.09);soft(p,m.pil,.12,y+.12,.2,.38,.09,.56,.08);soft(p,b,.68,y+.06,.05,BL-.76,.1,BW-.1)}
+ for(const x of[BL-.47,BL-.11])box(p,w,x,.0,BW-.035,.045,1.14,.035);
+ for(let y=.24;y<1.1;y+=.22)box(p,w,BL-.47,y,BW-.03,.4,.035,.03);
+}
+function kid(p,h,x,z,ry,dress){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;g.scale.setScalar(h);p.add(g);
+ const cyl=(mat,a,b,l,x,y,z,rz=0)=>{const o=add(g,new THREE.CylinderGeometry(a,b,l,20),mat,x,y,z);o.rotation.z=rz;return o},sp=(mat,r,x,y,z)=>add(g,new THREE.SphereGeometry(r,28,20),mat,x,y,z);
+ for(const s of[-1,1]){cyl(m.skin,.035,.03,.3,s*.055,.17,0);sp(m.dark,.045,s*.055,.03,.02).scale.set(1,.65,1.5);cyl(m.skin,.026,.022,.27,s*.155,.55,0,s*.3);sp(m.skin,.03,s*.195,.42,0);sp(m.hair,.045,s*.125,.86,-.02);sp(m.dark,.011,s*.04,.875,.112)}
+ cyl(dress,.085,.17,.42,0,.5,0);sp(dress,.085,0,.71,0);cyl(m.skin,.03,.03,.06,0,.775,0);sp(m.skin,.12,0,.88,0);sp(m.hair,.127,0,.893,-.02)}
+function tag(t,x,y,z,c=''){const e=document.createElement('b');e.textContent=t;e.className=c;$('labels').append(e);tags.push({e,p:new THREE.Vector3(x,y,z)})}
+function dim(ax,x,y,z,len,t,c,off=[0,0,0]){if(len<.05)return;const w=.014,k=.1;
+ const d={x:[len,w,w],y:[w,len,w],z:[w,w,len]}[ax];box(room,m.dim,x-(ax==='x'?0:w/2),y,z-(ax==='z'?0:w/2),...d,false);
+ for(const e of[0,len]){if(ax==='x')box(room,m.dim,x+e-w/2,y,z-k/2,w,w,k,false);else if(ax==='z')box(room,m.dim,x-k/2,y,z+e-w/2,k,w,w,false);else box(room,m.dim,x-k/2,y+e-w/2,z-w/2,k,w,w,false)}
+ tag(t,x+(ax==='x'?len/2:0)+off[0],y+(ax==='y'?len/2:0)+off[1],z+(ax==='z'?len/2:0)+off[2],c)}
+// wall along local u; put(x0,y0,w,h) draws a piece
+function wall(len,hole,put){if(!hole)return put(0,0,len,H);const[a,b,y0,y1]=hole;put(0,0,a,H);put(b,0,len-b,H);if(y0>0)put(a,0,b-a,y0);put(a,y1,b-a,H-y1)}
+function build(){
+ if(room){scene.remove(room);room.traverse(o=>o.geometry&&o.geometry.dispose())}
+ $('labels').textContent='';tags=[];walls=[];
+ const c=calc(),{L,W,hz}=c,s=+S.side;room=new THREE.Group();room.scale.z=s;room.position.set(-L/2,0,-W/2*s);scene.add(room);
+ const f=box(room,m.floor,0,-.06,0,L,.06,W);f.castShadow=false;
+ // UVs in metres so the boards keep their size
+ const pos=f.geometry.attributes.position,uv=f.geometry.attributes.uv;for(let i=0;i<pos.count;i++)uv.setXY(i,pos.getX(i),pos.getZ(i));
+ const grp=vis=>{const g=new THREE.Group();room.add(g);walls.push({g,vis});return g};
+ const nc=(p,...a)=>{const o=box(p,...a);o.castShadow=false;return o};
+ const A=grp((x,z)=>z>0),B=grp((x,z)=>z<W),C=grp((x,z)=>x>0),D=grp((x,z)=>x<L);
+ const mid=S.win==='long'?L/2:W/2,wh=[mid-.5,mid+.5,1,2.1],d0=S.dr==='far'?W-.1-DW:.1,dh=[d0,d0+DW,0,2.05];
+ wall(L,null,(u,y,w,h)=>nc(A,m.wall,u-T,y,-T,w+2*T,h,T));
+ wall(L,S.win==='long'&&wh,(u,y,w,h)=>nc(B,m.wall,u,y,W,w,h,T));
+ wall(W,S.win==='end'&&wh,(u,y,w,h)=>nc(C,m.wall,-T,y,u,T,h,w));
+ wall(W,dh,(u,y,w,h)=>nc(D,m.wall,L,y,u,T,h,w));
+ for(const [x,z,w,d] of[[-T,-T,L+2*T,T],[-T,W,L+2*T,T],[-T,0,T,W],[L,0,T,W]])nc(room,m.stub,x,-.06,z,w,.13,d);
+ // window
+ const wp=S.win==='long'?B:C,wb=(mat,u,y,w,h,t,o)=>S.win==='long'?nc(wp,mat,mid-.5+u,y,W+o,w,h,t):nc(wp,mat,-o-t,y,mid-.5+u,t,h,w);
+ wb(m.glass,0,1,1,1.1,.02,.05);for(const u of[0,.475,.95])wb(m.white,u,1,.05,1.1,.05,.01);for(const y of[1,2.05])wb(m.white,0,y,1,.05,.05,.01);wb(m.white,-.06,.95,1.12,.05,.13,-.05);
+ if(S.win==='long')nc(room,m.mark,mid-.5,.071,W+.02,1,.006,.05,false);else nc(room,m.mark,-.07,.071,mid-.5,.05,.006,1,false);
+ // door: leaf open into the room, swing on the floor
+ const leaf=nc(D,m.door,L-DW,.01,hz-.02,DW,2.02,.04);leaf.castShadow=true;box(D,m.knob,L-DW+.05,1,hz-.06,.1,.03,.12);
+ nc(room,m.mark,L+.02,.071,d0,.05,.006,DW,false);
+ const sh=new THREE.Shape();sh.moveTo(0,0);sh.absarc(0,0,DW,Math.PI/2,Math.PI,false);sh.lineTo(0,0);
+ const ag=new THREE.ShapeGeometry(sh,40);ag.rotateX(S.dr==='far'?-Math.PI/2:Math.PI/2);
+ add(room,ag,c.dg<0?m.bad:m.arc,L,.014,hz,false);
+ const b=new THREE.Group();room.add(b);bed(b);
+ if(c.gz>75&&L>1.9){const rx=Math.min(1.05,L/2-.1),rz=BW+(W-BW)/2,r=Math.min(.5,(W-BW)/2-.12);const g=(q,mt,y)=>{const o=add(room,new THREE.CylinderGeometry(q,q,.008,56),mt,rx,y,rz);o.castShadow=false};g(r,m.rug,.004);g(r*.72,m.rug2,.006);g(r*.46,m.rug,.008)}
+ if(S.kids&&c.gz>70){const z=BW+(W-BW)*.42;kid(room,1.16,.72,z,.35,m.d1);kid(room,.96,1.25,z+.16,.1,m.d2);const nar=stage.clientWidth<560;tag(nar?'בת 6':'בת 6, כ־116 ס״מ',.72,1.27,z,'n');tag(nar?'בת 3':'בת 3, כ־96 ס״מ',1.25,1.05,z+.16,'n')}
+ if(S.dims){const cm=v=>Math.round(v*100)+'';
+  dim('x',0,.08,W+.3,L,'אורך '+cm(L),'',[-L*.2,0,0]);dim('z',L+.3,.08,0,W,'רוחב '+cm(W));
+  dim('x',BL,.03,.5,L-BL,cm(L-BL),c.gx<60?'bad':'k');dim('z',1.72,.03,BW,W-BW,cm(W-BW),c.gz<60?'bad':'k');
+  dim('x',0,BH+.07,BW,BL,'206');dim('z',BL,BH+.07,0,BW,'97');dim('y',BL+.07,0,BW,BH,'157');
+  tag('חלון',S.win==='long'?mid+.45:-.05,.1,S.win==='long'?W:mid,'n');tag('דלת',L,.1,d0+DW/2,'n')}
+}
+function look(){const{L,W}=calc(),s=+S.side,a=cam.aspect,k=Math.max(1,1.22/a);
+ const v={iso:[36,[3.7*k,3.7*k,4.1*k],[.05,.72,.05]],top:[5,[0,45*Math.max(1,1.15/a),.01],[0,0,0]],door:[Math.min(88,62*Math.max(1,1/a)),[L/2+.95,1.55,W*.2],[-L/2+.3,.8,-.12]],kid:[Math.min(92,68*Math.max(1,1/a)),[L/2-.15,.95,W/2-.2],[-.45,.85,-W/2+.4]]}[S.view];
+ cam.fov=v[0];cam.updateProjectionMatrix();cam.position.set(v[1][0],v[1][1],v[1][2]*s);ctl.target.set(v[2][0],v[2][1],v[2][2]*s);ctl.update()}
+function draw(){if(!pending)pending=requestAnimationFrame(render)}
+function render(){pending=0;const{L,W}=calc(),s=+S.side,x=cam.position.x+L/2,z=cam.position.z*s+W/2,w=stage.clientWidth,h=stage.clientHeight,q=new THREE.Vector3();
+ const flat=ctl.getPolarAngle()<.2; // plan view: walls off, height label off
+ for(const o of walls)o.g.visible=!flat&&o.vis(x,z);
+ R.render(scene,cam);room.updateMatrixWorld();
+ for(const t of tags){q.copy(t.p).applyMatrix4(room.matrixWorld).project(cam);const X=(q.x+1)/2*w,Y=(1-q.y)/2*h,ok=!(flat&&t.e.textContent==='157')&&q.z<1&&X>-10&&X<w+10&&Y>0&&Y<h;t.e.style.visibility=ok?'':'hidden';
+  if(ok){const hw=t.e.offsetWidth/2;t.e.style.transform=`translate(${Math.max(4,Math.min(w-2*hw-4,X-hw))}px,${Y-12}px)`}}}
+let last=0;
+const ro=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();if(Math.abs(last-w/h)>.08){last=w/h;look()}render()});
+build();ready3d=true;ro.observe(stage);document.fonts?.ready.then(draw);
+}
+const h=window.claude?.hot;h?.ready?h.ready(start):start(h?.data);
+}
+</script></body></html>
