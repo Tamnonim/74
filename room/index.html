@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8">
 <title>חדר עם מיטת קומתיים</title>
-<meta name="claude:search" content="Interactive 3D model of a small children's room with a pine IKEA MYDAL bunk bed, in Hebrew. Orbit the room, switch between angled, top, doorway and child's-eye views, and drag sliders to enter the real measurements and see the free space update. Cobalt page with a pink room. A room planner or floor plan preview.">
+<meta name="claude:search" content="Interactive 3D model of a small children's room with a pine IKEA MYDAL bunk bed, in Hebrew. Orbit the room, place the bed along the long wall or opposite the door, switch between angled, top, doorway and child's-eye views, and drag sliders to enter the real measurements and see the free space update. Cobalt page with a pink room. A room planner or floor plan preview.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
 <style>
@@ -40,9 +40,10 @@ small{font-size:14px;line-height:1.5;color:#cdd5ff}
 <section id="stage" aria-label="הדמיית תלת ממד של החדר"><div id="msg">טוען את החדר…</div><div id="labels"></div></section>
 <aside>
 <h1>MYDAL בחדר הילדות</h1>
-<div class="nums"><div id="a1"><strong id="n1">83</strong>ס״מ עד קיר הדלת</div><div id="a2"><strong id="n2">140</strong>ס״מ לרוחב החדר</div></div>
+<div class="nums"><div id="a1"><strong id="n1">83</strong>ס״מ עד קיר הדלת</div><div id="a2"><strong id="n2">140</strong><span id="t2"></span></div></div>
 <p id="door" aria-live="polite"></p>
 <fieldset><legend>מבט</legend><div class="seg" id="view"></div></fieldset>
+<fieldset><legend>מיקום המיטה</legend><div class="seg" id="pos"></div></fieldset>
 <fieldset><legend>מידות אמיתיות</legend>
 <div class="r"><label for="L">אורך</label><output id="oL" for="L"></output><input type="range" id="L" min="200" max="340" step="1"></div>
 <div class="r"><label for="W">רוחב</label><output id="oW" for="W"></output><input type="range" id="W" min="180" max="300" step="1"></div>
@@ -59,21 +60,22 @@ small{font-size:14px;line-height:1.5;color:#cdd5ff}
 <script>
 {
 const $=i=>document.getElementById(i),stage=$('stage'),BL=2.06,BW=.97,BH=1.57,H=2.6,DW=.8,T=.09;
-const opts={view:[['iso','זווית'],['top','מלמעלה'],['door','מהדלת'],['kid','מהרצפה']],side:[['1','מימין'],['-1','משמאל']],dr:[['far','מול המעבר'],['near','מול המיטה']],win:[['long','קיר ארוך ממול'],['end','קיר קצר']]};
-const S={L:289,W:237,view:'iso',side:'1',dr:'far',win:'long',dims:true,kids:true};
+const opts={pos:[['side','לאורך הקיר הארוך'],['end','מול הדלת']],view:[['iso','זווית'],['top','מלמעלה'],['door','מהדלת'],['kid','מהרצפה']],side:[['1','מימין'],['-1','משמאל']],dr:[['far','מול המעבר'],['near','מול המיטה']],win:[['long','קיר ארוך ממול'],['end','קיר קצר']]};
+const S={pos:'end',L:289,W:237,view:'iso',side:'1',dr:'far',win:'long',dims:true,kids:true};
 function start(saved){
 Object.assign(S,saved||{});
 for(const k in opts)$(k).innerHTML=opts[k].map(([v,t])=>`<label><input type="radio" id="${k}-${v}" name="${k}" value="${v}"><span>${t}</span></label>`).join('');
 let ready3d=false,R,scene,cam,ctl,room,walls=[],tags=[],pending=0;
-const calc=()=>{const L=S.L/100,W=S.W/100,hz=S.dr==='far'?W-.1:.1;
- return{L,W,hz,gx:S.L-206,gz:S.W-97,dg:Math.round(100*(Math.hypot(Math.max(0,L-BL),Math.max(0,hz-BW))-DW))}};
+const calc=()=>{const L=S.L/100,W=S.W/100,hz=S.dr==='far'?W-.1:.1,end=S.pos==='end',bx=end?BW:BL,bz=end?BL:BW;
+ return{L,W,hz,end,bx,bz,gx:S.L-Math.round(bx*100),gz:S.W-Math.round(bz*100),dg:Math.round(100*(Math.hypot(Math.max(0,L-bx),Math.max(0,hz-bz))-DW))}};
 function panel(){const c=calc();
  for(const k in opts)$(k+'-'+S[k]).checked=true;
  for(const k of['L','W']){$(k).value=S[k];$('o'+k).textContent=(S[k]/100).toFixed(2)+' מ׳'}
  $('dims').checked=S.dims;$('kids').checked=S.kids;
  $('n1').textContent=Math.max(0,c.gx);$('n2').textContent=Math.max(0,c.gz);
- $('a1').className=c.gx<60?'tight':'';$('a2').className=c.gz<60?'tight':'';
+ $('a1').className=c.gx<60?'tight':'';$('a2').className=c.gz<(c.end?0:60)?'tight':'';$('t2').textContent=c.end?'ס״מ לצד המיטה':'ס״מ לרוחב החדר';
  $('door').textContent=c.gx<0||c.gz<0?'המיטה לא נכנסת במידות האלה.':c.dg<0?`הדלת נתקעת במיטה (חסרים ${-c.dg} ס״מ).`:c.dg<10?`הדלת עוברת את המיטה ב־${c.dg} ס״מ בלבד. למדוד פעמיים.`:'המיטה נכנסת, הדלת נפתחת חופשי.';
+ if(c.end&&S.win==='end')$('door').textContent+=' אבל היא חוסמת את החלון, והקומה העליונה צמודה אליו.';
 }
 function save(){window.claude?.hot?.snapshot?.(()=>({...S}))}
 function change(k,v){S[k]=v;panel();save();if(ready3d){if(k!=='view')build();if(k==='view'||k==='side')look();draw()}}
@@ -159,13 +161,16 @@ function build(){
  const sh=new THREE.Shape();sh.moveTo(0,0);sh.absarc(0,0,DW,Math.PI/2,Math.PI,false);sh.lineTo(0,0);
  const ag=new THREE.ShapeGeometry(sh,40);ag.rotateX(S.dr==='far'?-Math.PI/2:Math.PI/2);
  add(room,ag,c.dg<0?m.bad:m.arc,L,.014,hz,false);
- const b=new THREE.Group();room.add(b);bed(b);
- if(c.gz>75&&L>1.9){const rx=Math.min(1.05,L/2-.1),rz=BW+(W-BW)/2,r=Math.min(.5,(W-BW)/2-.12);const g=(q,mt,y)=>{const o=add(room,new THREE.CylinderGeometry(q,q,.008,56),mt,rx,y,rz);o.castShadow=false};g(r,m.rug,.004);g(r*.72,m.rug2,.006);g(r*.46,m.rug,.008)}
- if(S.kids&&c.gz>70){const z=BW+(W-BW)*.42;kid(room,1.16,.72,z,.35,m.d1);kid(room,.96,1.25,z+.16,.1,m.d2);const nar=stage.clientWidth<560;tag(nar?'בת 6':'בת 6, כ־116 ס״מ',.72,1.27,z,'n');tag(nar?'בת 3':'בת 3, כ־96 ס״מ',1.25,1.05,z+.16,'n')}
- if(S.dims){const cm=v=>Math.round(v*100)+'';
+ const b=new THREE.Group();room.add(b);bed(b);if(c.end){b.rotation.y=Math.PI/2;b.position.z=BL}
+ // free floor: centre and radius of the rug, where the kids stand
+ const rx=c.end?BW+Math.min(.62,(L-BW)/2):Math.min(1.05,L/2-.1),rz=c.end?W/2-.1:BW+(W-BW)/2,rr=c.end?Math.min(.5,(L-BW)/2-.12):Math.min(.5,(W-BW)/2-.12);
+ if(rr>.25){for(const[q,mt,y]of[[1,m.rug,.004],[.72,m.rug2,.006],[.46,m.rug,.008]])add(room,new THREE.CylinderGeometry(rr*q,rr*q,.008,56),mt,rx,y,rz).castShadow=false}
+ if(S.kids&&rr>.22){const x1=rx-(c.end?.12:.33),z1=rz-(c.end?.25:.11),x2=rx+(c.end?.12:.2),z2=rz+(c.end?.25:.05),nar=stage.clientWidth<560;
+  kid(room,1.16,x1,z1,c.end?1:.35,m.d1);kid(room,.96,x2,z2,c.end?.8:.1,m.d2);tag(nar?'בת 6':'בת 6, כ־116 ס״מ',x1,1.27,z1,'n');tag(nar?'בת 3':'בת 3, כ־96 ס״מ',x2,1.05,z2,'n')}
+ if(S.dims){const cm=v=>Math.round(v*100)+'',{bx,bz}=c;
   dim('x',0,.08,W+.3,L,'אורך '+cm(L),'',[-L*.2,0,0]);dim('z',L+.3,.08,0,W,'רוחב '+cm(W));
-  dim('x',BL,.03,.5,L-BL,cm(L-BL),c.gx<60?'bad':'k');dim('z',1.72,.03,BW,W-BW,cm(W-BW),c.gz<60?'bad':'k');
-  dim('x',0,BH+.07,BW,BL,'206');dim('z',BL,BH+.07,0,BW,'97');dim('y',BL+.07,0,BW,BH,'157');
+  dim('x',bx,.03,c.end?.3:.5,L-bx,cm(L-bx),c.gx<60?'bad':'k');dim('z',c.end?.5:1.72,.03,bz,W-bz,cm(W-bz),!c.end&&c.gz<60?'bad':'k');
+  dim('x',0,BH+.07,bz,bx,cm(bx));dim('z',bx,BH+.07,0,bz,cm(bz));dim('y',bx+.07,0,bz,BH,'157');
   tag('חלון',S.win==='long'?mid+.45:-.05,.1,S.win==='long'?W:mid,'n');tag('דלת',L,.1,d0+DW/2,'n')}
 }
 function look(){const{L,W}=calc(),s=+S.side,a=cam.aspect,k=Math.max(1,1.22/a);
